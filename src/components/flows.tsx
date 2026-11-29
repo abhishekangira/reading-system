@@ -111,7 +111,7 @@ function LogSessionSheet({ book, session, onClose, onSaved }: { book: Book; sess
 
   const ch = num(chapter);
   const from = showRange && num(chapterFrom) != null && ch != null && num(chapterFrom)! < ch ? num(chapterFrom) : undefined;
-  const chapters = { chapter: ch, chapterFrom: from };
+  const chapters = { chapter: ch, chapterFrom: from, ...(book.format === 'ebook' ? { page: num(page) } : {}) };
   const position: Position =
     book.format === 'paper'
       ? { page: num(page), ...chapters }
@@ -202,7 +202,17 @@ function LogSessionSheet({ book, session, onClose, onSaved }: { book: Book; sess
               </div>
             </label>
           )}
-          {book.format === 'ebook' && <div className="row chapter-row">{chapterField}</div>}
+          {book.format === 'ebook' && (
+            <div className="row chapter-row">
+              {chapterField}
+              <label className="field grow">
+                <span>
+                  Page <em className="opt">bookmark</em>
+                </span>
+                <input id="log-page" inputMode="numeric" type="number" min={0} value={page} onChange={(e) => setPage(e.target.value)} />
+              </label>
+            </div>
+          )}
           <QuickSteps
             steps={book.format === 'paper' ? [5, 10, 20, 50] : book.ebookUnit === 'location' ? [50, 100, 250] : [1, 5, 10]}
             unit={book.format === 'paper' ? 'pages' : book.ebookUnit === 'location' ? '' : '%'}

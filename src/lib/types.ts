@@ -18,6 +18,7 @@ export type EbookUnit = 'percent' | 'location';
 
 /** A reading position. Which fields are used depends on the book's format. */
 export interface Position {
+  /** Paper: the page you're on. Ebook: an optional page bookmark (progress still comes from % or location). */
   page?: number;
   chapter?: number;
   /** First chapter covered when a session spans several (e.g. 8 when `chapter` is 9). Sessions only. */
