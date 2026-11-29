@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useStore } from '../lib/store';
 import type { Book, BookStatus, Slot } from '../lib/types';
 import { percentText } from '../lib/progress';
@@ -19,6 +20,18 @@ export function Shelf({ tab }: { tab?: string }) {
   const store = useStore();
   const active = TABS.find((t) => tabSlug(t.id) === tab)?.id ?? 'reading';
   const count = (s: BookStatus) => store.data.books.filter((b) => b.status === s).length;
+  const tabsRef = useRef<HTMLElement>(null);
+
+  // Keep the selected tab fully visible when the strip is wider than the screen.
+  useEffect(() => {
+    const strip = tabsRef.current;
+    const on = strip?.querySelector<HTMLElement>('a.on');
+    if (!strip || !on) return;
+    const left = on.offsetLeft - strip.offsetLeft;
+    if (left < strip.scrollLeft || left + on.offsetWidth > strip.scrollLeft + strip.clientWidth) {
+      strip.scrollTo({ left: Math.max(0, left - 16), behavior: 'smooth' });
+    }
+  }, [active]);
 
   return (
     <div className="page shelf">
@@ -28,7 +41,7 @@ export function Shelf({ tab }: { tab?: string }) {
           Add a book
         </a>
       </header>
-      <nav className="tabs" aria-label="Shelf sections">
+      <nav className="tabs" aria-label="Shelf sections" ref={tabsRef}>
         {TABS.map((t) => (
           <a key={t.id} href={`#/shelf/${tabSlug(t.id)}`} className={t.id === active ? 'on' : ''} aria-current={t.id === active ? 'page' : undefined}>
             {t.label}

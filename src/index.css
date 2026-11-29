@@ -664,21 +664,29 @@ details[open] > summary {
 }
 
 /* shelf */
+/* The tab strip scrolls sideways only. Its underline is drawn inside the strip
+   (inset shadow) so no tab pokes past the bottom edge and makes it scroll vertically. */
 .tabs {
   display: flex;
   gap: 4px;
   overflow-x: auto;
-  border-bottom: 1px solid var(--line);
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
   scrollbar-width: none;
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+.tabs::-webkit-scrollbar {
+  display: none;
 }
 .tabs a {
+  flex: none;
   color: var(--muted);
   text-decoration: none;
   padding: 10px 12px;
   font-weight: 500;
   white-space: nowrap;
   border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
   display: flex;
   gap: 6px;
   align-items: center;
