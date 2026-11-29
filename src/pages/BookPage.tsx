@@ -8,6 +8,7 @@ import { Cover, Empty, Progress, Sheet } from '../components/ui';
 import { useFlows } from '../components/flowsContext';
 import { slotName } from '../lib/slots';
 import { BookFields } from '../components/BookFields';
+import { BookSearch } from '../components/BookSearch';
 import { useBookFields } from '../lib/useBookFields';
 
 export function BookPage({ id }: { id: string }) {
@@ -368,6 +369,7 @@ function DropSheet({ book, onClose }: { book: Book; onClose: () => void }) {
 function EditSheet({ book, onClose }: { book: Book; onClose: () => void }) {
   const store = useStore();
   const f = useBookFields(book);
+  const [lookup, setLookup] = useState(false);
   return (
     <Sheet
       open
@@ -391,6 +393,11 @@ function EditSheet({ book, onClose }: { book: Book; onClose: () => void }) {
         </>
       }
     >
+      <details className="more edit-search" onToggle={(e) => setLookup(e.currentTarget.open)}>
+        <summary className="small">Look it up again (another edition, a better cover)</summary>
+        <p className="muted small">Picking a result replaces the title, author, page count and cover. Your sessions, notes and questions stay.</p>
+        {lookup && <BookSearch onPick={f.fill} label="Search by title, author or ISBN" initialQuery={book.title} />}
+      </details>
       <BookFields f={f} />
     </Sheet>
   );

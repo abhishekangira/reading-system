@@ -27,6 +27,10 @@ export function positionLabel(book: Book, pos: Position = book.position): string
   } else if (pos.percent != null) {
     parts.push(`${Math.round(pos.percent)}%`);
   }
+  // Ebooks can carry a chapter too (e.g. from a note), so show it rather than "Not started".
+  if (book.format === 'ebook' && pos.chapter != null) {
+    parts.push(book.totalChapters ? `ch. ${pos.chapter} of ${book.totalChapters}` : `ch. ${pos.chapter}`);
+  }
   return parts.join(' · ') || 'Not started';
 }
 
