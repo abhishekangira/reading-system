@@ -1,0 +1,33 @@
+import type { Book, Position } from './types';
+
+const clamp01 = (n: number) => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
+
+/** Converts a position to a 0..1 progress value for a given book. */
+export function progressOf(book: Pick<Book, 'format' | 'ebookUnit' | 'totalPages' | 'totalChapters' | 'totalLocations'>, pos: Position): number {
+  if (book.format === 'paper') {
+    if (pos.page != null && book.totalPages) return clamp01(pos.page / book.totalPages);
+    if (pos.chapter != null && book.totalChapters) return clamp01(pos.chapter / book.totalChapters);
+    return 0;
+  }
+  if (book.ebookUnit === 'location') {
+    if (pos.location != null && book.totalLocations) return clamp01(pos.location / book.totalLocations);
+    return 0;
+  }
+  return clamp01((pos.percent ?? 0) / 100);
+}
+
+/** Short human label for a position, e.g. "p. 142 of 320 · ch. 7". */
+export function positionLabel(book: Book, pos: Position = book.position): string {
+  const parts: string[] = [];
+  if (book.format === 'paper') {
+    if (pos.page != null) parts.push(book.totalPages ? `p. ${pos.page} of ${book.totalPages}` : `p. ${pos.page}`);
+    if (pos.chapter != null) parts.push(book.totalChapters ? `ch. ${pos.chapter} of ${book.totalChapters}` : `ch. ${pos.chapter}`);
+  } else if (book.ebookUnit === 'location') {
+    if (pos.location != null) parts.push(book.totalLocations ? `loc. ${pos.location} of ${book.totalLocations}` : `loc. ${pos.location}`);
+  } else if (pos.percent != null) {
+    parts.push(`${Math.round(pos.percent)}%`);
+  }
+  return parts.join(' · ') || 'Not started';
+}
+
+export const percentText = (progress: number) => `${Math.round(progress * 100)}%`;
