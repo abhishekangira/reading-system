@@ -64,6 +64,7 @@
 }
 html {
   -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 body {
   margin: 0;
@@ -664,21 +665,29 @@ details[open] > summary {
 }
 
 /* shelf */
+/* The tab strip scrolls sideways only. Its underline is drawn inside the strip
+   (inset shadow) so no tab pokes past the bottom edge and makes it scroll vertically. */
 .tabs {
   display: flex;
   gap: 4px;
   overflow-x: auto;
-  border-bottom: 1px solid var(--line);
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
   scrollbar-width: none;
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+.tabs::-webkit-scrollbar {
+  display: none;
 }
 .tabs a {
+  flex: none;
   color: var(--muted);
   text-decoration: none;
   padding: 10px 12px;
   font-weight: 500;
   white-space: nowrap;
   border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
   display: flex;
   gap: 6px;
   align-items: center;
@@ -1166,7 +1175,177 @@ details[open] > summary {
   gap: 14px;
 }
 
+/* ---- Touch and gestures ---- */
+a,
+button,
+label,
+summary,
+input,
+select,
+textarea {
+  touch-action: manipulation; /* no double-tap zoom delay */
+}
+.btn,
+.icon-btn,
+.chip,
+.nav a,
+.tabs a,
+.result,
+.segmented label {
+  -webkit-user-select: none;
+  user-select: none;
+  transition: transform 0.08s ease, background-color 0.15s ease;
+}
+.btn:active:not(:disabled),
+.icon-btn:active:not(:disabled),
+.chip:active,
+.result:active,
+.segmented label:active {
+  transform: scale(0.97);
+}
+.row-link:active,
+.resume-cover:active {
+  opacity: 0.7;
+}
+@media (pointer: coarse) {
+  .btn {
+    min-height: 48px;
+  }
+  .btn.small {
+    min-height: 42px;
+    padding: 9px 14px;
+  }
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .link-btn {
+    padding: 10px 4px;
+    margin: -6px 0;
+  }
+  .link-btn.tiny {
+    font-size: 0.86rem;
+  }
+  .q-actions {
+    gap: 8px 18px;
+  }
+  .radio {
+    min-height: 44px;
+    align-items: center;
+  }
+  .radio input {
+    margin-top: 0;
+    width: 20px;
+    height: 20px;
+  }
+  .tabs a {
+    padding: 13px 14px;
+  }
+  details > summary {
+    padding: 8px 0;
+  }
+  .book-row {
+    padding: 14px 0;
+  }
+}
+.nav a.on {
+  font-weight: 600;
+}
+
+.quick-steps {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.chip {
+  font: 600 0.9rem/1 var(--font-body);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 10px 14px;
+  min-height: 44px;
+  min-width: 56px;
+  cursor: pointer;
+}
+
+/* bottom-sheet grabber, shown on phones */
+.sheet-head {
+  position: relative;
+  touch-action: none;
+}
+.grabber {
+  display: none;
+}
+@media (max-width: 640px) {
+  .grabber {
+    display: block;
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    width: 40px;
+    height: 5px;
+    margin-left: -20px;
+    border-radius: 999px;
+    background: var(--line);
+  }
+  .sheet-head {
+    padding-top: 22px;
+  }
+  .sheet[open] {
+    animation: sheet-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .sheet-body {
+    overscroll-behavior: contain;
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(40%);
+    opacity: 0.4;
+  }
+}
+
+/* pull to refresh */
+.ptr {
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 8px;
+}
+.ptr:not(.spinning)[style*='height: 0'] {
+  padding: 0;
+}
+body {
+  overscroll-behavior-y: contain;
+}
+
+/* page and tab transitions */
+.page-enter {
+  animation: page-in 0.18s ease-out;
+}
+.tab-enter {
+  animation: page-in 0.15s ease-out;
+}
+.swipe-area {
+  min-height: 50vh;
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .page-enter,
+  .tab-enter,
+  .sheet[open] {
+    animation: none;
+  }
+
   * {
     transition: none !important;
   }

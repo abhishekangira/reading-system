@@ -1,9 +1,13 @@
-import { useStore } from '../lib/store';
+import { useEffect, useRef } from 'react';
+import { useStore } from '../lib/storeContext';
+import { useSwipe, haptic } from '../lib/gestures';
+import { go } from '../lib/router';
 import type { Book, BookStatus, Slot } from '../lib/types';
 import { percentText } from '../lib/progress';
 import { fullDate, relativeDay } from '../lib/dates';
 import { Cover, Empty, Progress } from '../components/ui';
-import { slotName, useFlows } from '../components/flows';
+import { useFlows } from '../components/flowsContext';
+import { slotName } from '../lib/slots';
 
 const TABS: { id: BookStatus; label: string }[] = [
   { id: 'reading', label: 'Reading' },
@@ -19,6 +23,28 @@ export function Shelf({ tab }: { tab?: string }) {
   const store = useStore();
   const active = TABS.find((t) => tabSlug(t.id) === tab)?.id ?? 'reading';
   const count = (s: BookStatus) => store.data.books.filter((b) => b.status === s).length;
+  const tabsRef = useRef<HTMLElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // Swipe left/right on the list to move between tabs.
+  const step = (dir: 1 | -1) => {
+    const i = TABS.findIndex((t) => t.id === active) + dir;
+    if (i < 0 || i >= TABS.length) return;
+    haptic(5);
+    go(`#/shelf/${tabSlug(TABS[i].id)}`);
+  };
+  useSwipe(listRef, { onLeft: () => step(1), onRight: () => step(-1) });
+
+  // Keep the selected tab fully visible when the strip is wider than the screen.
+  useEffect(() => {
+    const strip = tabsRef.current;
+    const on = strip?.querySelector<HTMLElement>('a.on');
+    if (!strip || !on) return;
+    const left = on.offsetLeft - strip.offsetLeft;
+    if (left < strip.scrollLeft || left + on.offsetWidth > strip.scrollLeft + strip.clientWidth) {
+      strip.scrollTo({ left: Math.max(0, left - 16), behavior: 'smooth' });
+    }
+  }, [active]);
 
   return (
     <div className="page shelf">
@@ -28,7 +54,7 @@ export function Shelf({ tab }: { tab?: string }) {
           Add a book
         </a>
       </header>
-      <nav className="tabs" aria-label="Shelf sections">
+      <nav className="tabs" aria-label="Shelf sections" ref={tabsRef}>
         {TABS.map((t) => (
           <a key={t.id} href={`#/shelf/${tabSlug(t.id)}`} className={t.id === active ? 'on' : ''} aria-current={t.id === active ? 'page' : undefined}>
             {t.label}
@@ -36,7 +62,11 @@ export function Shelf({ tab }: { tab?: string }) {
           </a>
         ))}
       </nav>
-      {active === 'up_next' ? <UpNext /> : <StatusList status={active} />}
+      <div ref={listRef} className="swipe-area">
+        <div key={active} className="tab-enter">
+          {active === 'up_next' ? <UpNext /> : <StatusList status={active} />}
+        </div>
+      </div>
     </div>
   );
 }
