@@ -87,9 +87,3 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
     </div>
   );
 }
-
-export const num = (v: string): number | undefined => {
-  if (v.trim() === '') return undefined;
-  const n = Number(v);
-  return Number.isFinite(n) && n >= 0 ? n : undefined;
-};

@@ -1,23 +1,16 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
-import { useStore, type Displace } from '../lib/store';
+import { useMemo, useState, type ReactNode } from 'react';
+import { useStore, type Displace } from '../lib/storeContext';
+import { FlowsContext, type Flows } from './flowsContext';
+import { slotName } from '../lib/slots';
+import { num } from '../lib/num';
 import type { Book, Position, Slot } from '../lib/types';
 import { progressOf, percentText, positionLabel } from '../lib/progress';
-import { Cover, Progress, Sheet, num } from './ui';
+import { Cover, Progress, Sheet } from './ui';
 import { haptic } from '../lib/gestures';
 
 /** On phones, skip autofocus so the keyboard doesn't cover the quick buttons. */
 const coarsePointer = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
 
-export const slotName = (s: Slot) => (s === 'primary' ? 'Main' : 'Side');
-
-interface Flows {
-  logSession(bookId: string): void;
-  finish(bookId: string): void;
-  start(bookId: string, slot?: Slot): void;
-}
-
-const Ctx = createContext<Flows | null>(null);
-export const useFlows = () => useContext(Ctx)!;
 
 type Open =
   | { kind: 'log'; bookId: string }
@@ -53,7 +46,7 @@ export function FlowsProvider({ children }: { children: ReactNode }) {
   const book = open && 'bookId' in open ? store.bookById(open.bookId) : undefined;
 
   return (
-    <Ctx.Provider value={flows}>
+    <FlowsContext.Provider value={flows}>
       {children}
       {open?.kind === 'log' && book && (
         <LogSessionSheet
@@ -83,7 +76,7 @@ export function FlowsProvider({ children }: { children: ReactNode }) {
       )}
       {open?.kind === 'next' && <NextUpSheet slot={open.slot} finishedTitle={open.finishedTitle} onClose={close} />}
       {open?.kind === 'start' && book && <StartSheet book={book} initialSlot={open.slot} onClose={close} />}
-    </Ctx.Provider>
+    </FlowsContext.Provider>
   );
 }
 

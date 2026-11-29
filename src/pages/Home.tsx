@@ -1,9 +1,10 @@
-import { useStore } from '../lib/store';
+import { useStore } from '../lib/storeContext';
 import type { Book, Slot } from '../lib/types';
 import { positionLabel, percentText } from '../lib/progress';
 import { daysSince, relativeDay } from '../lib/dates';
 import { Cover, Progress } from '../components/ui';
-import { slotName, useFlows } from '../components/flows';
+import { useFlows } from '../components/flowsContext';
+import { slotName } from '../lib/slots';
 
 export function Home() {
   const store = useStore();

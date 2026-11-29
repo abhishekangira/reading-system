@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Session as AuthSession } from '@supabase/supabase-js';
-import { StoreProvider, useStore } from './lib/store';
+import { StoreProvider } from './lib/store';
+import { useStore } from './lib/storeContext';
 import { createLocalAdapter, createSupabaseAdapter, supabase } from './lib/storage';
 import { go, useRoute } from './lib/router';
 import { useSwipe, usePullToRefresh, haptic } from './lib/gestures';

@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { useStore } from '../lib/store';
+import { useStore } from '../lib/storeContext';
 import type { Book, Question, Slot } from '../lib/types';
 import { percentText, positionLabel } from '../lib/progress';
 import { fullDate, relativeDay } from '../lib/dates';
 import { go } from '../lib/router';
 import { Cover, Empty, Progress, Sheet } from '../components/ui';
-import { slotName, useFlows } from '../components/flows';
-import { BookFields, useBookFields } from './AddBook';
+import { useFlows } from '../components/flowsContext';
+import { slotName } from '../lib/slots';
+import { BookFields } from '../components/BookFields';
+import { useBookFields } from '../lib/useBookFields';
 
 export function BookPage({ id }: { id: string }) {
   const store = useStore();

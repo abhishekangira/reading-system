@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react';
-import { useStore } from '../lib/store';
+import { useStore } from '../lib/storeContext';
 import { useSwipe, haptic } from '../lib/gestures';
 import { go } from '../lib/router';
 import type { Book, BookStatus, Slot } from '../lib/types';
 import { percentText } from '../lib/progress';
 import { fullDate, relativeDay } from '../lib/dates';
 import { Cover, Empty, Progress } from '../components/ui';
-import { slotName, useFlows } from '../components/flows';
+import { useFlows } from '../components/flowsContext';
+import { slotName } from '../lib/slots';
 
 const TABS: { id: BookStatus; label: string }[] = [
   { id: 'reading', label: 'Reading' },
