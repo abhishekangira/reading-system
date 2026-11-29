@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Session as AuthSession } from '@supabase/supabase-js';
-import { StoreProvider, useStore } from './lib/store';
+import { StoreProvider } from './lib/store';
+import { useStore } from './lib/storeContext';
 import { createLocalAdapter, createSupabaseAdapter, supabase } from './lib/storage';
-import { useRoute } from './lib/router';
+import { go, useRoute } from './lib/router';
+import { useSwipe, usePullToRefresh, haptic } from './lib/gestures';
 import { FlowsProvider } from './components/flows';
 import { Home } from './pages/Home';
 import { Shelf } from './pages/Shelf';
@@ -52,6 +54,20 @@ function Shell({ storage, email }: { storage: 'local' | 'supabase'; email?: stri
   const route = useRoute();
   const store = useStore();
   const tab = route.name === 'book' ? 'shelf' : route.name;
+  const mainRef = useRef<HTMLElement>(null);
+  const ptr = usePullToRefresh(() => store.refresh(), store.ready && !store.loadError);
+
+  // Swipe in from the left edge to go back from a book or the add form, like a native app.
+  const canGoBack = route.name === 'book' || route.name === 'add' || route.name === 'settings';
+  useSwipe(mainRef, {
+    fromLeftEdge: 28,
+    enabled: canGoBack,
+    onRight: () => {
+      haptic();
+      if (history.length > 1) history.back();
+      else go(route.name === 'book' ? '#/shelf' : '#/');
+    },
+  });
 
   return (
     <div className="app">
@@ -61,22 +77,25 @@ function Shell({ storage, email }: { storage: 'local' | 'supabase'; email?: stri
             Reading Room
           </a>
           <nav className="nav" aria-label="Main">
-            <a href="#/" className={tab === 'home' ? 'on' : ''}>
+            <a href="#/" className={tab === 'home' ? 'on' : ''} onClick={() => haptic(5)}>
               Now
             </a>
-            <a href="#/shelf" className={tab === 'shelf' ? 'on' : ''}>
+            <a href="#/shelf" className={tab === 'shelf' ? 'on' : ''} onClick={() => haptic(5)}>
               Shelf
             </a>
-            <a href="#/add" className={tab === 'add' ? 'on' : ''}>
+            <a href="#/add" className={tab === 'add' ? 'on' : ''} onClick={() => haptic(5)}>
               Add
             </a>
-            <a href="#/settings" className={tab === 'settings' ? 'on' : ''}>
+            <a href="#/settings" className={tab === 'settings' ? 'on' : ''} onClick={() => haptic(5)}>
               Data
             </a>
           </nav>
         </div>
       </header>
-      <main className="main">
+      <div className={`ptr ${ptr.refreshing ? 'spinning' : ''}`} style={{ height: ptr.pull }} aria-hidden={!ptr.pull}>
+        {ptr.pull > 0 && <span className="ptr-label small muted">{ptr.refreshing ? 'Refreshing…' : ptr.ready ? 'Release to refresh' : 'Pull to refresh'}</span>}
+      </div>
+      <main className="main" ref={mainRef}>
         {store.loadError ? (
           <div className="banner error">
             <p>Your library could not be loaded: {store.loadError}</p>
@@ -98,11 +117,13 @@ function Shell({ storage, email }: { storage: 'local' | 'supabase'; email?: stri
                 </button>
               </div>
             )}
+            <div className="page-enter" key={route.name === 'book' ? `book-${route.id}` : route.name}>
             {route.name === 'home' && <Home />}
             {route.name === 'shelf' && <Shelf tab={route.tab} />}
             {route.name === 'book' && <BookPage id={route.id} />}
             {route.name === 'add' && <AddBook key={location.hash} slot={route.slot} mode={route.mode} />}
             {route.name === 'settings' && <Settings storage={storage} email={email} />}
+            </div>
           </>
         )}
       </main>

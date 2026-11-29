@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react';
-import { useStore } from '../lib/store';
+import { useStore } from '../lib/storeContext';
+import { useSwipe, haptic } from '../lib/gestures';
+import { go } from '../lib/router';
 import type { Book, BookStatus, Slot } from '../lib/types';
 import { percentText } from '../lib/progress';
 import { fullDate, relativeDay } from '../lib/dates';
 import { Cover, Empty, Progress } from '../components/ui';
-import { slotName, useFlows } from '../components/flows';
+import { useFlows } from '../components/flowsContext';
+import { slotName } from '../lib/slots';
 
 const TABS: { id: BookStatus; label: string }[] = [
   { id: 'reading', label: 'Reading' },
@@ -21,6 +24,16 @@ export function Shelf({ tab }: { tab?: string }) {
   const active = TABS.find((t) => tabSlug(t.id) === tab)?.id ?? 'reading';
   const count = (s: BookStatus) => store.data.books.filter((b) => b.status === s).length;
   const tabsRef = useRef<HTMLElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // Swipe left/right on the list to move between tabs.
+  const step = (dir: 1 | -1) => {
+    const i = TABS.findIndex((t) => t.id === active) + dir;
+    if (i < 0 || i >= TABS.length) return;
+    haptic(5);
+    go(`#/shelf/${tabSlug(TABS[i].id)}`);
+  };
+  useSwipe(listRef, { onLeft: () => step(1), onRight: () => step(-1) });
 
   // Keep the selected tab fully visible when the strip is wider than the screen.
   useEffect(() => {
@@ -49,7 +62,11 @@ export function Shelf({ tab }: { tab?: string }) {
           </a>
         ))}
       </nav>
-      {active === 'up_next' ? <UpNext /> : <StatusList status={active} />}
+      <div ref={listRef} className="swipe-area">
+        <div key={active} className="tab-enter">
+          {active === 'up_next' ? <UpNext /> : <StatusList status={active} />}
+        </div>
+      </div>
     </div>
   );
 }

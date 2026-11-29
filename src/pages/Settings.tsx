@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useStore } from '../lib/store';
+import { useStore } from '../lib/storeContext';
 import { exportCsv, exportJson, readImportFile } from '../lib/exporter';
 import { supabase } from '../lib/storage';
 import type { LibraryData } from '../lib/types';

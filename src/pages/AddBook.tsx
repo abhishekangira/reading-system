@@ -1,113 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { useStore, type NewBookInput, type Displace } from '../lib/store';
-import type { Book, BookFormat, EbookUnit, Slot } from '../lib/types';
+import { useStore, type Displace } from '../lib/storeContext';
+import { useBookFields } from '../lib/useBookFields';
+import { BookFields } from '../components/BookFields';
+import { slotName } from '../lib/slots';
+import type { Slot } from '../lib/types';
 import { searchBooks, type BookMatch } from '../lib/bookSearch';
 import { go } from '../lib/router';
-import { Cover, num } from '../components/ui';
-import { SlotChooser, slotName } from '../components/flows';
-
-/** Form state shared by "Add book" and "Edit details". */
-export function useBookFields(initial?: Partial<Book>) {
-  const [title, setTitle] = useState(initial?.title ?? '');
-  const [author, setAuthor] = useState(initial?.author ?? '');
-  const [format, setFormat] = useState<BookFormat>(initial?.format ?? 'paper');
-  const [pages, setPages] = useState(initial?.totalPages?.toString() ?? '');
-  const [chapters, setChapters] = useState(initial?.totalChapters?.toString() ?? '');
-  const [ebookUnit, setEbookUnit] = useState<EbookUnit>(initial?.ebookUnit ?? 'percent');
-  const [locations, setLocations] = useState(initial?.totalLocations?.toString() ?? '');
-  const [coverUrl, setCoverUrl] = useState(initial?.coverUrl ?? '');
-  const [meta, setMeta] = useState<{ publishedYear?: number; isbn?: string; sourceRef?: string }>({
-    publishedYear: initial?.publishedYear,
-    isbn: initial?.isbn,
-    sourceRef: initial?.sourceRef,
-  });
-
-  const fill = (m: BookMatch) => {
-    setTitle(m.title);
-    setAuthor(m.author);
-    if (m.pages) setPages(String(m.pages));
-    setCoverUrl(m.coverUrl ?? '');
-    setMeta({ publishedYear: m.year, isbn: m.isbn, sourceRef: m.sourceRef });
-  };
-
-  const toInput = (): NewBookInput => ({
-    title: title.trim(),
-    author: author.trim(),
-    format,
-    totalPages: num(pages),
-    totalChapters: num(chapters),
-    ebookUnit: format === 'ebook' ? ebookUnit : undefined,
-    totalLocations: format === 'ebook' && ebookUnit === 'location' ? num(locations) : undefined,
-    coverUrl: coverUrl.trim() || undefined,
-    ...meta,
-  });
-
-  const valid = title.trim().length > 0;
-  return { title, setTitle, author, setAuthor, format, setFormat, pages, setPages, chapters, setChapters, ebookUnit, setEbookUnit, locations, setLocations, coverUrl, setCoverUrl, fill, toInput, valid };
-}
-
-export type BookFieldsState = ReturnType<typeof useBookFields>;
-
-export function BookFields({ f }: { f: BookFieldsState }) {
-  return (
-    <div className="book-fields">
-      <label className="field">
-        <span>Title</span>
-        <input id="bf-title" value={f.title} onChange={(e) => f.setTitle(e.target.value)} required />
-      </label>
-      <label className="field">
-        <span>Author</span>
-        <input id="bf-author" value={f.author} onChange={(e) => f.setAuthor(e.target.value)} />
-      </label>
-      <fieldset className="segmented two" aria-label="Format">
-        {(['paper', 'ebook'] as BookFormat[]).map((v) => (
-          <label key={v} className={f.format === v ? 'on' : ''}>
-            <input type="radio" name="bf-format" checked={f.format === v} onChange={() => f.setFormat(v)} />
-            <span className="seg-title">{v === 'paper' ? 'Paper' : 'Ebook'}</span>
-            <span className="seg-sub">{v === 'paper' ? 'Track by page or chapter' : 'Track by % or location'}</span>
-          </label>
-        ))}
-      </fieldset>
-      {f.format === 'paper' ? (
-        <div className="row gap-s">
-          <label className="field grow">
-            <span>Pages</span>
-            <input id="bf-pages" type="number" inputMode="numeric" min={1} value={f.pages} onChange={(e) => f.setPages(e.target.value)} />
-          </label>
-          <label className="field grow">
-            <span>
-              Chapters <em className="opt">optional</em>
-            </span>
-            <input id="bf-chapters" type="number" inputMode="numeric" min={1} value={f.chapters} onChange={(e) => f.setChapters(e.target.value)} />
-          </label>
-        </div>
-      ) : (
-        <div className="row gap-s wrap">
-          <label className="field grow">
-            <span>Your reader shows</span>
-            <select id="bf-unit" value={f.ebookUnit} onChange={(e) => f.setEbookUnit(e.target.value as EbookUnit)}>
-              <option value="percent">Percent</option>
-              <option value="location">Location numbers</option>
-            </select>
-          </label>
-          {f.ebookUnit === 'location' && (
-            <label className="field grow">
-              <span>Total locations</span>
-              <input id="bf-locations" type="number" inputMode="numeric" min={1} value={f.locations} onChange={(e) => f.setLocations(e.target.value)} />
-            </label>
-          )}
-        </div>
-      )}
-      <details className="more">
-        <summary className="small">Cover image link</summary>
-        <label className="field">
-          <span className="muted small">Filled in automatically when you pick a search result.</span>
-          <input id="bf-cover" type="url" value={f.coverUrl} onChange={(e) => f.setCoverUrl(e.target.value)} placeholder="https://…" />
-        </label>
-      </details>
-    </div>
-  );
-}
+import { Cover } from '../components/ui';
+import { SlotChooser } from '../components/flows';
 
 export function AddBook({ slot: slotParam, mode: modeParam }: { slot?: string; mode?: string }) {
   const store = useStore();

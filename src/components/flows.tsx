@@ -1,19 +1,16 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
-import { useStore, type Displace } from '../lib/store';
+import { useMemo, useState, type ReactNode } from 'react';
+import { useStore, type Displace } from '../lib/storeContext';
+import { FlowsContext, type Flows } from './flowsContext';
+import { slotName } from '../lib/slots';
+import { num } from '../lib/num';
 import type { Book, Position, Slot } from '../lib/types';
 import { progressOf, percentText, positionLabel } from '../lib/progress';
-import { Cover, Progress, Sheet, num } from './ui';
+import { Cover, Progress, Sheet } from './ui';
+import { haptic } from '../lib/gestures';
 
-export const slotName = (s: Slot) => (s === 'primary' ? 'Main' : 'Side');
+/** On phones, skip autofocus so the keyboard doesn't cover the quick buttons. */
+const coarsePointer = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
 
-interface Flows {
-  logSession(bookId: string): void;
-  finish(bookId: string): void;
-  start(bookId: string, slot?: Slot): void;
-}
-
-const Ctx = createContext<Flows | null>(null);
-export const useFlows = () => useContext(Ctx)!;
 
 type Open =
   | { kind: 'log'; bookId: string }
@@ -49,7 +46,7 @@ export function FlowsProvider({ children }: { children: ReactNode }) {
   const book = open && 'bookId' in open ? store.bookById(open.bookId) : undefined;
 
   return (
-    <Ctx.Provider value={flows}>
+    <FlowsContext.Provider value={flows}>
       {children}
       {open?.kind === 'log' && book && (
         <LogSessionSheet
@@ -79,7 +76,7 @@ export function FlowsProvider({ children }: { children: ReactNode }) {
       )}
       {open?.kind === 'next' && <NextUpSheet slot={open.slot} finishedTitle={open.finishedTitle} onClose={close} />}
       {open?.kind === 'start' && book && <StartSheet book={book} initialSlot={open.slot} onClose={close} />}
-    </Ctx.Provider>
+    </FlowsContext.Provider>
   );
 }
 
@@ -108,6 +105,7 @@ function LogSessionSheet({ book, onClose, onSaved }: { book: Book; onClose: () =
     e.preventDefault();
     const pos = hasPosition ? position : book.position;
     store.logSession(book.id, { position: pos, recap, stayed, questions: questions.split('\n') });
+    haptic(12);
     onSaved(progressOf(book, pos));
   };
 
@@ -128,7 +126,7 @@ function LogSessionSheet({ book, onClose, onSaved }: { book: Book; onClose: () =
             <div className="row">
               <label className="field grow">
                 <span>Page{book.totalPages ? ` (of ${book.totalPages})` : ''}</span>
-                <input id="log-page" inputMode="numeric" type="number" min={0} max={book.totalPages} value={page} onChange={(e) => setPage(e.target.value)} autoFocus />
+                <input id="log-page" inputMode="numeric" type="number" min={0} max={book.totalPages} value={page} onChange={(e) => setPage(e.target.value)} autoFocus={!coarsePointer} />
               </label>
               {showChapter ? (
                 <label className="field grow">
@@ -144,7 +142,7 @@ function LogSessionSheet({ book, onClose, onSaved }: { book: Book; onClose: () =
           ) : book.ebookUnit === 'location' ? (
             <label className="field">
               <span>Location{book.totalLocations ? ` (of ${book.totalLocations})` : ''}</span>
-              <input id="log-location" inputMode="numeric" type="number" min={0} value={location} onChange={(e) => setLocation(e.target.value)} autoFocus />
+              <input id="log-location" inputMode="numeric" type="number" min={0} value={location} onChange={(e) => setLocation(e.target.value)} autoFocus={!coarsePointer} />
             </label>
           ) : (
             <label className="field">
@@ -155,6 +153,20 @@ function LogSessionSheet({ book, onClose, onSaved }: { book: Book; onClose: () =
               </div>
             </label>
           )}
+          <QuickSteps
+            steps={book.format === 'paper' ? [5, 10, 20, 50] : book.ebookUnit === 'location' ? [50, 100, 250] : [1, 5, 10]}
+            unit={book.format === 'paper' ? 'pages' : book.ebookUnit === 'location' ? '' : '%'}
+            onStep={(n) => {
+              haptic(5);
+              const bump = (v: string, from: number | undefined, max?: number) => {
+                const next = (num(v) ?? from ?? 0) + n;
+                return String(max ? Math.min(max, next) : next);
+              };
+              if (book.format === 'paper') setPage((v) => bump(v, p.page, book.totalPages));
+              else if (book.ebookUnit === 'location') setLocation((v) => bump(v, p.location, book.totalLocations));
+              else setPercent((v) => bump(v, p.percent, 100));
+            }}
+          />
           <div className="row center gap-s">
             <Progress value={hasPosition ? progress : book.progress} />
             <span className="pct tabular">{percentText(hasPosition ? progress : book.progress)}</span>
@@ -189,6 +201,21 @@ function LogSessionSheet({ book, onClose, onSaved }: { book: Book; onClose: () =
         </div>
       </form>
     </Sheet>
+  );
+}
+
+/** Big tap targets for the common case: "I read about 10 more pages". */
+function QuickSteps({ steps, unit, onStep }: { steps: number[]; unit: string; onStep: (n: number) => void }) {
+  return (
+    <div className="quick-steps" role="group" aria-label="Quick add">
+      {steps.map((n) => (
+        <button key={n} type="button" className="chip tabular" onClick={() => onStep(n)} aria-label={`Add ${n}${unit === '%' ? ' percent' : unit ? ` ${unit}` : ''}`}>
+          +{n}
+          {unit === '%' ? '%' : ''}
+        </button>
+      ))}
+      {unit && unit !== '%' && <span className="muted small">{unit}</span>}
+    </div>
   );
 }
 
