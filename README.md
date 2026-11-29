@@ -29,9 +29,20 @@ Without Supabase settings the app stores everything in the browser (localStorage
 4. In **Project Settings > API**, copy the project URL and the `anon` public key.
    - Locally: copy `.env.example` to `.env.local` and fill them in.
    - For GitHub Pages: add them as repository **variables** (Settings > Secrets and variables > Actions > Variables) named `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-5. Open the app, sign in with the emailed link, then in **Authentication > Sign In / Providers** turn off **Allow new users to sign up** so nobody else can create an account.
+5. In **Authentication > Emails > Magic Link**, add the line `Or enter this code: {{ .Token }}` to the template. The installed app on iPhone can't receive the link (it opens Safari), so you sign in there with the code.
+6. Open the app, sign in with the emailed link, then in **Authentication > Sign In / Providers** turn off **Allow new users to sign up** so nobody else can create an account.
 
 The anon key is designed to be public; row-level security is what keeps the data private.
+
+## Installing on your phone or computer
+
+Reading Room is a Progressive Web App.
+
+- **iPhone/iPad (Safari)**: Share button > **Add to Home Screen**. Sign in inside the installed app with the code from the email.
+- **Android (Chrome)**: menu > **Install app** (or the install banner).
+- **Desktop (Chrome/Edge)**: the install icon at the right of the address bar.
+
+The service worker (`public/sw.js`) caches the app shell, fonts and covers, so the app opens instantly and even offline. Your library itself always comes live from Supabase.
 
 ## Hosting on GitHub Pages
 
