@@ -1,52 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useStore, type Displace } from '../lib/storeContext';
 import { useBookFields } from '../lib/useBookFields';
 import { BookFields } from '../components/BookFields';
 import { slotName } from '../lib/slots';
 import type { Slot } from '../lib/types';
-import { searchBooks, type BookMatch } from '../lib/bookSearch';
 import { go } from '../lib/router';
-import { Cover } from '../components/ui';
+import { BookSearch } from '../components/BookSearch';
 import { SlotChooser } from '../components/flows';
 
 export function AddBook({ slot: slotParam, mode: modeParam }: { slot?: string; mode?: string }) {
   const store = useStore();
   const f = useBookFields();
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<BookMatch[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [searchError, setSearchError] = useState<string>();
-  const [picked, setPicked] = useState<BookMatch>();
-
   const freeSlot: Slot | undefined = !store.inSlot('primary') ? 'primary' : !store.inSlot('secondary') ? 'secondary' : undefined;
   const [slot, setSlot] = useState<Slot>(slotParam === 'secondary' || slotParam === 'primary' ? slotParam : freeSlot ?? 'primary');
   const [mode, setMode] = useState<'start' | 'queue'>(modeParam === 'start' || modeParam === 'queue' ? modeParam : store.inSlot(slot) ? 'queue' : 'start');
   const [displace, setDisplace] = useState<Displace>('up_next');
   const occupant = store.inSlot(slot);
-
-  const abort = useRef<AbortController>();
-  useEffect(() => {
-    const q = query.trim();
-    if (q.length < 3) {
-      setResults([]);
-      setSearchError(undefined);
-      return;
-    }
-    const t = setTimeout(() => {
-      abort.current?.abort();
-      const ctrl = new AbortController();
-      abort.current = ctrl;
-      setSearching(true);
-      searchBooks(q, ctrl.signal)
-        .then((r) => {
-          setResults(r);
-          setSearchError(r.length ? undefined : 'No matches. You can fill in the details yourself below.');
-        })
-        .catch((e: Error) => e.name !== 'AbortError' && setSearchError('Book search is unreachable right now. You can fill in the details yourself below.'))
-        .finally(() => !ctrl.signal.aborted && setSearching(false));
-    }, 400);
-    return () => clearTimeout(t);
-  }, [query]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,38 +30,7 @@ export function AddBook({ slot: slotParam, mode: modeParam }: { slot?: string; m
         <h1>Add a book</h1>
       </header>
 
-      <section className="search">
-        <label className="field">
-          <span>Find it by title, author or ISBN</span>
-          <input id="search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="e.g. The Remains of the Day" autoFocus />
-        </label>
-        {searching && <p className="muted small">Searching…</p>}
-        {searchError && !searching && <p className="muted small">{searchError}</p>}
-        {results.length > 0 && (
-          <ul className="results">
-            {results.map((r) => (
-              <li key={r.sourceRef}>
-                <button
-                  type="button"
-                  className={`result ${picked?.sourceRef === r.sourceRef ? 'on' : ''}`}
-                  onClick={() => {
-                    f.fill(r);
-                    setPicked(r);
-                  }}
-                >
-                  <Cover book={{ title: r.title, author: r.author, coverUrl: r.coverUrl }} size="sm" />
-                  <span className="row-text">
-                    <span className="row-title">{r.title}</span>
-                    <span className="muted small">
-                      {[r.author, r.year, r.pages ? `${r.pages} pages` : ''].filter(Boolean).join(' · ')}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <BookSearch onPick={f.fill} autoFocus />
 
       <form className="add-form" onSubmit={submit}>
         <h2 className="h-small">Details</h2>
