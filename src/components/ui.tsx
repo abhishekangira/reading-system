@@ -39,7 +39,7 @@ export function Sheet({ open, onClose, title, children, footer }: { open: boolea
   const ref = useRef<HTMLDialogElement>(null);
   const headRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const drag = useDragToDismiss(headRef, bodyRef, onClose);
+  useDragToDismiss(ref, headRef, bodyRef, onClose);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -50,7 +50,6 @@ export function Sheet({ open, onClose, title, children, footer }: { open: boolea
     <dialog
       ref={ref}
       className="sheet"
-      style={drag.offset ? { transform: `translateY(${drag.offset}px)`, transition: drag.animate ? 'transform 0.2s ease' : 'none' } : undefined}
       onClose={onClose}
       onCancel={(e) => {
         e.preventDefault();
