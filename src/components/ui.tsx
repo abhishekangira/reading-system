@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { Book } from '../lib/types';
+import { useDragToDismiss } from '../lib/gestures';
 
 /** Book cover image, or a typeset placeholder when there is none (or it fails to load). */
 export function Cover({ book, size = 'md' }: { book: Pick<Book, 'title' | 'author' | 'coverUrl'>; size?: 'sm' | 'md' | 'lg' }) {
@@ -33,9 +34,12 @@ export function Progress({ value, label }: { value: number; label?: string }) {
   );
 }
 
-/** Modal panel: a bottom sheet on phones, a centred dialog on wider screens. */
+/** Modal panel: a bottom sheet on phones (drag it down to close), a centred dialog on wider screens. */
 export function Sheet({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const headRef = useRef<HTMLElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const drag = useDragToDismiss(headRef, bodyRef, onClose);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -46,6 +50,7 @@ export function Sheet({ open, onClose, title, children, footer }: { open: boolea
     <dialog
       ref={ref}
       className="sheet"
+      style={drag.offset ? { transform: `translateY(${drag.offset}px)`, transition: drag.animate ? 'transform 0.2s ease' : 'none' } : undefined}
       onClose={onClose}
       onCancel={(e) => {
         e.preventDefault();
@@ -57,13 +62,16 @@ export function Sheet({ open, onClose, title, children, footer }: { open: boolea
     >
       {open && (
         <div className="sheet-inner">
-          <header className="sheet-head">
+          <header className="sheet-head" ref={headRef}>
+            <span className="grabber" aria-hidden="true" />
             <h2>{title}</h2>
             <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
               ×
             </button>
           </header>
-          <div className="sheet-body">{children}</div>
+          <div className="sheet-body" ref={bodyRef}>
+            {children}
+          </div>
           {footer && <footer className="sheet-foot">{footer}</footer>}
         </div>
       )}

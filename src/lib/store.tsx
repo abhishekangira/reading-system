@@ -61,6 +61,8 @@ interface Store {
   updateQuestion(id: string, patch: Partial<Question>): void;
   deleteQuestion(id: string): void;
   importAll(data: LibraryData): Promise<void>;
+  /** Reload everything from storage (pull to refresh; picks up changes from other devices). */
+  refresh(): Promise<void>;
   dismissSaveError(): void;
 }
 
@@ -341,6 +343,13 @@ export function StoreProvider({ adapter, children }: { adapter: StorageAdapter; 
         await adapter.replaceAll(lib);
         ref.current = lib;
         setData(lib);
+      },
+
+      async refresh() {
+        await queue.current;
+        const d = await adapter.load();
+        ref.current = d;
+        setData(d);
       },
 
       dismissSaveError: () => setSaveError(undefined),
