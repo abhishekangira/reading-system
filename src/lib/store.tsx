@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Book, LibraryData, Question, RecordKind, Session, Slot, BaseRecord } from './types';
+import type { Book, LibraryData, Position, Question, RecordKind, Session, Slot, BaseRecord } from './types';
 import { StoreContext, type Store, type Displace } from './storeContext';
 import type { StorageAdapter } from './storage/adapter';
 import { emptyLibrary } from './storage/adapter';
@@ -7,6 +7,13 @@ import { progressOf } from './progress';
 import { nowIso } from './dates';
 
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`);
+
+/** A book's own position is a single point, so drop a session's chapter range. */
+const bookPosition = (pos: Position): Position => {
+  const rest = { ...pos };
+  delete rest.chapterFrom;
+  return rest;
+};
 
 const cleanText = (s?: string) => {
   const t = s?.trim();
@@ -230,7 +237,7 @@ export function StoreProvider({ adapter, children }: { adapter: StorageAdapter; 
           .filter(Boolean)
           .map((text) => ({ id: uid(), createdAt: t, updatedAt: t, bookId, sessionId: session.id, text, status: 'open', askedAt: input.position, askedProgress: progress }));
         const book = touch(b, {
-          position: input.position,
+          position: bookPosition(input.position),
           progress,
           lastReadAt: !b.lastReadAt || date > b.lastReadAt ? date : b.lastReadAt,
           startedAt: b.startedAt ?? date,
@@ -241,6 +248,23 @@ export function StoreProvider({ adapter, children }: { adapter: StorageAdapter; 
           [['books', book], ['sessions', session], ...questions.map((q) => ['questions', q] as [RecordKind, BaseRecord])],
         );
         return session;
+      },
+
+      updateSession(id, patch) {
+        const d = cur();
+        const s = d.sessions.find((x) => x.id === id);
+        const b = s && find(s.bookId);
+        if (!s || !b) return;
+        const progress = progressOf(b, patch.position);
+        const next = touch(s, { position: patch.position, progress, recap: cleanText(patch.recap), stayed: cleanText(patch.stayed) });
+        const latest = d.sessions
+          .filter((x) => x.bookId === b.id)
+          .reduce<Session | undefined>((a, x) => (!a || x.date > a.date ? x : a), undefined);
+        const sessions = d.sessions.map((x) => (x.id === id ? next : x));
+        if (latest?.id === id && b.status !== 'finished') {
+          const book = touch(b, { position: bookPosition(patch.position), progress });
+          commit({ ...d, books: replaceBooks([book]), sessions }, [['books', book], ['sessions', next]]);
+        } else commit({ ...d, sessions }, [['sessions', next]]);
       },
 
       deleteSession(id) {

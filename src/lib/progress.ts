@@ -16,12 +16,18 @@ export function progressOf(book: Pick<Book, 'format' | 'ebookUnit' | 'totalPages
   return clamp01((pos.percent ?? 0) / 100);
 }
 
+function chapterText(book: Pick<Book, 'totalChapters'>, pos: Position): string {
+  const range = pos.chapterFrom != null && pos.chapter != null && pos.chapterFrom < pos.chapter;
+  const ch = range ? `ch. ${pos.chapterFrom}–${pos.chapter}` : `ch. ${pos.chapter}`;
+  return book.totalChapters ? `${ch} of ${book.totalChapters}` : ch;
+}
+
 /** Short human label for a position, e.g. "p. 142 of 320 · ch. 7". */
 export function positionLabel(book: Book, pos: Position = book.position): string {
   const parts: string[] = [];
   if (book.format === 'paper') {
     if (pos.page != null) parts.push(book.totalPages ? `p. ${pos.page} of ${book.totalPages}` : `p. ${pos.page}`);
-    if (pos.chapter != null) parts.push(book.totalChapters ? `ch. ${pos.chapter} of ${book.totalChapters}` : `ch. ${pos.chapter}`);
+    if (pos.chapter != null) parts.push(chapterText(book, pos));
   } else if (book.ebookUnit === 'location') {
     if (pos.location != null) parts.push(book.totalLocations ? `loc. ${pos.location} of ${book.totalLocations}` : `loc. ${pos.location}`);
   } else if (pos.percent != null) {
@@ -29,7 +35,7 @@ export function positionLabel(book: Book, pos: Position = book.position): string
   }
   // Ebooks can carry a chapter too (e.g. from a note), so show it rather than "Not started".
   if (book.format === 'ebook' && pos.chapter != null) {
-    parts.push(book.totalChapters ? `ch. ${pos.chapter} of ${book.totalChapters}` : `ch. ${pos.chapter}`);
+    parts.push(chapterText(book, pos));
   }
   return parts.join(' · ') || 'Not started';
 }
