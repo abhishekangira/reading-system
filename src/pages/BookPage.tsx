@@ -172,8 +172,12 @@ function BookView({ book }: { book: Book }) {
                   <div className="t-meta small">
                     <time dateTime={s.date}>{fullDate(s.date)}</time>
                     <span className="muted">
-                      {positionLabel(book, s.position)} · {percentText(s.progress)}
+                      {positionLabel(book, s.position)}
+                      {!(book.format === 'ebook' && book.ebookUnit !== 'location') && ` · ${percentText(s.progress)}`}
                     </span>
+                    <button className="link-btn tiny muted" onClick={() => flows.editSession(s)} aria-label="Edit this session">
+                      Edit
+                    </button>
                     <button className="link-btn tiny muted" onClick={() => store.deleteSession(s.id)} aria-label="Delete this session">
                       Delete
                     </button>

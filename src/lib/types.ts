@@ -20,6 +20,8 @@ export type EbookUnit = 'percent' | 'location';
 export interface Position {
   page?: number;
   chapter?: number;
+  /** First chapter covered when a session spans several (e.g. 8 when `chapter` is 9). Sessions only. */
+  chapterFrom?: number;
   percent?: number;
   location?: number;
 }

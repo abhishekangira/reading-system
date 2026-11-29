@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Book } from '../lib/types';
 import { useDragToDismiss } from '../lib/gestures';
 
@@ -35,11 +35,29 @@ export function Progress({ value, label }: { value: number; label?: string }) {
 }
 
 /** Modal panel: a bottom sheet on phones (drag it down to close), a centred dialog on wider screens. */
-export function Sheet({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode }) {
+interface SheetProps {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+  footer?: ReactNode;
+  /** Tapping outside the sheet does nothing (for sheets you type into). */
+  keepOpenOnOutsideTap?: boolean;
+  /** When true, closing without saving (×, Escape, drag down) asks before discarding. */
+  unsaved?: boolean;
+}
+
+export function Sheet({ open, onClose, title, children, footer, keepOpenOnOutsideTap, unsaved }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const headRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  useDragToDismiss(ref, headRef, bodyRef, onClose);
+  const [confirming, setConfirming] = useState(false);
+  const requestClose = () => (unsaved ? setConfirming(true) : onClose());
+  useDragToDismiss(ref, headRef, bodyRef, onClose, () => {
+    if (!unsaved) return true;
+    setConfirming(true);
+    return false;
+  });
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -53,10 +71,10 @@ export function Sheet({ open, onClose, title, children, footer }: { open: boolea
       onClose={onClose}
       onCancel={(e) => {
         e.preventDefault();
-        onClose();
+        requestClose();
       }}
       onClick={(e) => {
-        if (e.target === ref.current) onClose();
+        if (e.target === ref.current && !keepOpenOnOutsideTap) requestClose();
       }}
     >
       {open && (
@@ -64,14 +82,26 @@ export function Sheet({ open, onClose, title, children, footer }: { open: boolea
           <header className="sheet-head" ref={headRef}>
             <span className="grabber" aria-hidden="true" />
             <h2>{title}</h2>
-            <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
+            <button type="button" className="icon-btn" onClick={requestClose} aria-label="Close">
               ×
             </button>
           </header>
           <div className="sheet-body" ref={bodyRef}>
             {children}
           </div>
-          {footer && <footer className="sheet-foot">{footer}</footer>}
+          {confirming ? (
+            <footer className="sheet-foot sheet-confirm" role="alertdialog" aria-label="Discard what you wrote?">
+              <span className="small">Discard what you wrote?</span>
+              <button type="button" className="btn ghost" autoFocus onClick={() => setConfirming(false)}>
+                Keep writing
+              </button>
+              <button type="button" className="btn danger" onClick={onClose}>
+                Discard
+              </button>
+            </footer>
+          ) : (
+            footer && <footer className="sheet-foot">{footer}</footer>
+          )}
         </div>
       )}
     </dialog>

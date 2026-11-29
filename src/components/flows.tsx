@@ -3,10 +3,11 @@ import { useStore, type Displace } from '../lib/storeContext';
 import { FlowsContext, type Flows } from './flowsContext';
 import { slotName } from '../lib/slots';
 import { num } from '../lib/num';
-import type { Book, Position, Slot } from '../lib/types';
+import type { Book, Position, Session, Slot } from '../lib/types';
 import { progressOf, percentText, positionLabel } from '../lib/progress';
 import { Cover, Progress, Sheet } from './ui';
 import { haptic } from '../lib/gestures';
+import { fullDate } from '../lib/dates';
 
 /** On phones, skip autofocus so the keyboard doesn't cover the quick buttons. */
 const coarsePointer = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
@@ -14,6 +15,7 @@ const coarsePointer = typeof window !== 'undefined' && window.matchMedia?.('(poi
 
 type Open =
   | { kind: 'log'; bookId: string }
+  | { kind: 'editSession'; bookId: string; sessionId: string }
   | { kind: 'reachedEnd'; bookId: string }
   | { kind: 'next'; slot: Slot; finishedTitle: string }
   | { kind: 'start'; bookId: string; slot?: Slot }
@@ -36,6 +38,7 @@ export function FlowsProvider({ children }: { children: ReactNode }) {
   const flows = useMemo<Flows>(
     () => ({
       logSession: (bookId) => setOpen({ kind: 'log', bookId }),
+      editSession: (s) => setOpen({ kind: 'editSession', bookId: s.bookId, sessionId: s.id }),
       finish: (bookId) => doFinish(bookId),
       start: (bookId, slot) => setOpen({ kind: 'start', bookId, slot }),
     }),
@@ -54,6 +57,9 @@ export function FlowsProvider({ children }: { children: ReactNode }) {
           onClose={close}
           onSaved={(progress) => (progress >= 1 && book.status === 'reading' ? setOpen({ kind: 'reachedEnd', bookId: book.id }) : close())}
         />
+      )}
+      {open?.kind === 'editSession' && book && (
+        <LogSessionSheet book={book} session={store.data.sessions.find((x) => x.id === open.sessionId)} onClose={close} onSaved={close} />
       )}
       {open?.kind === 'reachedEnd' && book && (
         <Sheet
@@ -80,64 +86,107 @@ export function FlowsProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function LogSessionSheet({ book, onClose, onSaved }: { book: Book; onClose: () => void; onSaved: (progress: number) => void }) {
+function LogSessionSheet({ book, session, onClose, onSaved }: { book: Book; session?: Session; onClose: () => void; onSaved: (progress: number) => void }) {
   const store = useStore();
-  const p = book.position;
+  const editing = session != null;
+  const p = session?.position ?? book.position;
+  const lastChapter = () => {
+    if (p.chapter != null) return String(p.chapter);
+    // Fall back to the chapter of the most recent session that recorded one.
+    const last = store.data.sessions
+      .filter((s) => s.bookId === book.id && s.position.chapter != null)
+      .sort((a, b) => b.date.localeCompare(a.date))[0];
+    return last?.position.chapter?.toString() ?? '';
+  };
   const [page, setPage] = useState(p.page?.toString() ?? '');
-  const [chapter, setChapter] = useState(p.chapter?.toString() ?? '');
+  const [chapter, setChapter] = useState(lastChapter);
+  const [chapterFrom, setChapterFrom] = useState(p.chapterFrom?.toString() ?? '');
   const [percent, setPercent] = useState(p.percent?.toString() ?? '');
   const [location, setLocation] = useState(p.location?.toString() ?? '');
-  const [recap, setRecap] = useState('');
-  const [stayed, setStayed] = useState('');
+  const [recap, setRecap] = useState(session?.recap ?? '');
+  const [stayed, setStayed] = useState(session?.stayed ?? '');
   const [questions, setQuestions] = useState('');
   const [showChapter, setShowChapter] = useState(book.totalChapters != null || p.chapter != null || !book.totalPages);
+  const [showRange, setShowRange] = useState(p.chapterFrom != null);
 
+  const ch = num(chapter);
+  const from = showRange && num(chapterFrom) != null && ch != null && num(chapterFrom)! < ch ? num(chapterFrom) : undefined;
+  const chapters = { chapter: ch, chapterFrom: from };
   const position: Position =
     book.format === 'paper'
-      ? { page: num(page), chapter: num(chapter) }
+      ? { page: num(page), ...chapters }
       : book.ebookUnit === 'location'
-        ? { location: num(location) }
-        : { percent: num(percent) != null ? Math.min(100, num(percent)!) : undefined };
+        ? { location: num(location), ...chapters }
+        : { percent: num(percent) != null ? Math.min(100, num(percent)!) : undefined, ...chapters };
   const progress = progressOf(book, position);
-  const hasPosition = Object.values(position).some((v) => v != null);
+  // A chapter alone can't give progress on an ebook, so only the main unit counts here.
+  const hasPosition = book.format === 'paper' ? position.page != null || position.chapter != null : (book.ebookUnit === 'location' ? position.location : position.percent) != null;
+  const typed = editing ? recap !== (session.recap ?? '') || stayed !== (session.stayed ?? '') : [recap, stayed, questions].some((v) => v.trim());
+  const posKey = JSON.stringify(position);
+  const [initialPos] = useState(posKey);
+  const moved = posKey !== initialPos;
+
+  const chapterInput = (id: string, label: string, value: string, set: (v: string) => void) => (
+    <label className="field grow">
+      <span>{label}</span>
+      <input id={id} inputMode="numeric" type="number" min={0} max={book.totalChapters} value={value} onChange={(e) => set(e.target.value)} />
+    </label>
+  );
+  const chapterField = !showChapter ? (
+    <button type="button" className="link-btn align-end" onClick={() => setShowChapter(true)}>
+      + chapter
+    </button>
+  ) : showRange ? (
+    <>
+      {chapterInput('log-chapter-from', 'From ch.', chapterFrom, setChapterFrom)}
+      {chapterInput('log-chapter', `To ch.${book.totalChapters ? ` (of ${book.totalChapters})` : ''}`, chapter, setChapter)}
+    </>
+  ) : (
+    <>
+      {chapterInput('log-chapter', `Chapter${book.totalChapters ? ` (of ${book.totalChapters})` : ''}`, chapter, setChapter)}
+      <button
+        type="button"
+        className="link-btn align-end"
+        onClick={() => {
+          setShowRange(true);
+          // Starting a range: the chapter you were on becomes "from", ready for you to type where you got to.
+          if (!editing && chapter) setChapterFrom(chapter);
+        }}
+      >
+        + several
+      </button>
+    </>
+  );
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
-    const pos = hasPosition ? position : book.position;
-    store.logSession(book.id, { position: pos, recap, stayed, questions: questions.split('\n') });
+    const pos = hasPosition ? position : { ...p, ...chapters };
+    if (editing) store.updateSession(session.id, { position: pos, recap, stayed });
+    else store.logSession(book.id, { position: pos, recap, stayed, questions: questions.split('\n') });
     haptic(12);
     onSaved(progressOf(book, pos));
   };
 
   return (
-    <Sheet open onClose={onClose} title="Log session">
+    <Sheet open onClose={onClose} title={editing ? 'Edit session' : 'Log session'} keepOpenOnOutsideTap unsaved={typed || moved}>
       <form className="log-form" onSubmit={save} id="log-form">
         <div className="log-book">
           <Cover book={book} size="sm" />
           <div>
             <p className="log-title">{book.title}</p>
-            <p className="muted small">Last saved at {positionLabel(book)}</p>
+            <p className="muted small">{editing ? `Logged ${fullDate(session.date)}` : `Last saved at ${positionLabel(book)}`}</p>
           </div>
         </div>
 
         <fieldset className="pos-fields">
-          <legend>Where are you now?</legend>
+          <legend>{editing ? 'Where you got to' : 'Where are you now?'}</legend>
           {book.format === 'paper' ? (
             <div className="row">
               <label className="field grow">
                 <span>Page{book.totalPages ? ` (of ${book.totalPages})` : ''}</span>
                 <input id="log-page" inputMode="numeric" type="number" min={0} max={book.totalPages} value={page} onChange={(e) => setPage(e.target.value)} autoFocus={!coarsePointer} />
               </label>
-              {showChapter ? (
-                <label className="field grow">
-                  <span>Chapter{book.totalChapters ? ` (of ${book.totalChapters})` : ''}</span>
-                  <input id="log-chapter" inputMode="numeric" type="number" min={0} max={book.totalChapters} value={chapter} onChange={(e) => setChapter(e.target.value)} />
-                </label>
-              ) : (
-                <button type="button" className="link-btn align-end" onClick={() => setShowChapter(true)}>
-                  + chapter
-                </button>
-              )}
+              {chapterField}
             </div>
           ) : book.ebookUnit === 'location' ? (
             <label className="field">
@@ -153,6 +202,7 @@ function LogSessionSheet({ book, onClose, onSaved }: { book: Book; onClose: () =
               </div>
             </label>
           )}
+          {book.format === 'ebook' && <div className="row chapter-row">{chapterField}</div>}
           <QuickSteps
             steps={book.format === 'paper' ? [5, 10, 20, 50] : book.ebookUnit === 'location' ? [50, 100, 250] : [1, 5, 10]}
             unit={book.format === 'paper' ? 'pages' : book.ebookUnit === 'location' ? '' : '%'}
@@ -183,6 +233,7 @@ function LogSessionSheet({ book, onClose, onSaved }: { book: Book; onClose: () =
           <textarea id="log-stayed" rows={2} value={stayed} onChange={(e) => setStayed(e.target.value)} placeholder="A line, an idea, a feeling" />
         </label>
 
+        {!editing && (
         <details className="questions-details" open={questions !== '' ? true : undefined}>
           <summary>Curious questions</summary>
           <label className="field">
@@ -190,13 +241,14 @@ function LogSessionSheet({ book, onClose, onSaved }: { book: Book; onClose: () =
             <textarea id="log-questions" rows={2} value={questions} onChange={(e) => setQuestions(e.target.value)} placeholder="Why did she keep the letter?" />
           </label>
         </details>
+        )}
 
         <div className="sheet-actions">
           <button type="button" className="btn ghost" onClick={onClose}>
             Cancel
           </button>
           <button type="submit" className="btn primary">
-            Save session
+            {editing ? 'Save changes' : 'Save session'}
           </button>
         </div>
       </form>

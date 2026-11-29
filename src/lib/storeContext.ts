@@ -50,6 +50,8 @@ export interface Store {
   drop(id: string, reason?: string): void;
   finish(id: string): void;
   logSession(bookId: string, input: LogInput): Session;
+  /** Edit a logged session. If it is the book's latest session, the book's position follows it. */
+  updateSession(id: string, patch: Pick<Session, 'position'> & Partial<Pick<Session, 'recap' | 'stayed'>>): void;
   deleteSession(id: string): void;
   addQuestion(bookId: string, text: string): void;
   updateQuestion(id: string, patch: Partial<Question>): void;

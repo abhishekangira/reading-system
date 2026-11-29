@@ -1133,6 +1133,17 @@ details[open] > summary {
   padding: 12px 18px calc(16px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--line);
 }
+.sheet-confirm {
+  align-items: center;
+}
+.sheet-confirm > span {
+  margin-right: auto;
+}
+@media (max-width: 640px) {
+  .sheet-confirm > span {
+    flex-basis: 100%;
+  }
+}
 @media (max-width: 640px) {
   .sheet {
     width: 100%;
