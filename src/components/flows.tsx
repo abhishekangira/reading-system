@@ -100,6 +100,8 @@ function LogSessionSheet({ book, onClose, onSaved }: { book: Book; onClose: () =
         : { percent: num(percent) != null ? Math.min(100, num(percent)!) : undefined };
   const progress = progressOf(book, position);
   const hasPosition = Object.values(position).some((v) => v != null);
+  const typed = [recap, stayed, questions].some((v) => v.trim());
+  const moved = (['page', 'chapter', 'percent', 'location'] as const).some((k) => k in position && position[k] !== book.position[k]);
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
@@ -110,7 +112,7 @@ function LogSessionSheet({ book, onClose, onSaved }: { book: Book; onClose: () =
   };
 
   return (
-    <Sheet open onClose={onClose} title="Log session">
+    <Sheet open onClose={onClose} title="Log session" keepOpenOnOutsideTap unsaved={typed || moved}>
       <form className="log-form" onSubmit={save} id="log-form">
         <div className="log-book">
           <Cover book={book} size="sm" />

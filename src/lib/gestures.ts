@@ -214,9 +214,13 @@ export function useDragToDismiss(
   handleRef: RefObject<HTMLElement | null>,
   scrollRef: RefObject<HTMLElement | null>,
   onDismiss: () => void,
+  /** Return false to refuse the dismiss: the sheet springs back and `onDismiss` is not called. */
+  canDismiss?: () => boolean,
 ) {
   const cb = useRef(onDismiss);
   cb.current = onDismiss;
+  const can = useRef(canDismiss);
+  can.current = canDismiss;
 
   useEffect(() => {
     const handle = handleRef.current;
@@ -261,7 +265,9 @@ export function useDragToDismiss(
       cancelAnimationFrame(frame);
       if (!dragging) return;
       const flick = dy > 40 && Date.now() - t0 < 250;
-      if (dy > 120 || flick) {
+      if ((dy > 120 || flick) && can.current?.() === false) {
+        paint(0, true);
+      } else if (dy > 120 || flick) {
         haptic();
         paint(window.innerHeight, true);
         setTimeout(() => cb.current(), 180);
