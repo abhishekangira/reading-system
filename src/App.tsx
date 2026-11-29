@@ -55,7 +55,8 @@ function Shell({ storage, email }: { storage: 'local' | 'supabase'; email?: stri
   const store = useStore();
   const tab = route.name === 'book' ? 'shelf' : route.name;
   const mainRef = useRef<HTMLElement>(null);
-  const ptr = usePullToRefresh(() => store.refresh(), store.ready && !store.loadError);
+  const ptrRef = useRef<HTMLDivElement>(null);
+  const ptr = usePullToRefresh(mainRef, ptrRef, () => store.refresh(), store.ready && !store.loadError);
 
   // Swipe in from the left edge to go back from a book or the add form, like a native app.
   const canGoBack = route.name === 'book' || route.name === 'add' || route.name === 'settings';
@@ -92,8 +93,11 @@ function Shell({ storage, email }: { storage: 'local' | 'supabase'; email?: stri
           </nav>
         </div>
       </header>
-      <div className={`ptr ${ptr.refreshing ? 'spinning' : ''}`} style={{ height: ptr.pull }} aria-hidden={!ptr.pull}>
-        {ptr.pull > 0 && <span className="ptr-label small muted">{ptr.refreshing ? 'Refreshing…' : ptr.ready ? 'Release to refresh' : 'Pull to refresh'}</span>}
+      <div className={`ptr ${ptr.refreshing ? 'spinning' : ''}`} ref={ptrRef} role="status" aria-label={ptr.refreshing ? 'Refreshing' : undefined}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+          <path d="M20 12a8 8 0 1 1-2.34-5.66" />
+          <path d="M20 4v4h-4" />
+        </svg>
       </div>
       <main className="main" ref={mainRef}>
         {store.loadError ? (

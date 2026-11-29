@@ -1,7 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../lib/storeContext';
-import { useSwipe, haptic } from '../lib/gestures';
-import { go } from '../lib/router';
+import { Pager } from '../components/Pager';
 import type { Book, BookStatus, Slot } from '../lib/types';
 import { percentText } from '../lib/progress';
 import { fullDate, relativeDay } from '../lib/dates';
@@ -21,30 +20,40 @@ const tabSlug = (s: BookStatus) => s.replace('_', '-');
 
 export function Shelf({ tab }: { tab?: string }) {
   const store = useStore();
-  const active = TABS.find((t) => tabSlug(t.id) === tab)?.id ?? 'reading';
+  const fromRoute = Math.max(0, TABS.findIndex((t) => tabSlug(t.id) === tab));
+  const [index, setIndex] = useState(fromRoute);
   const count = (s: BookStatus) => store.data.books.filter((b) => b.status === s).length;
   const tabsRef = useRef<HTMLElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLSpanElement>(null);
 
-  // Swipe left/right on the list to move between tabs.
-  const step = (dir: 1 | -1) => {
-    const i = TABS.findIndex((t) => t.id === active) + dir;
-    if (i < 0 || i >= TABS.length) return;
-    haptic(5);
-    go(`#/shelf/${tabSlug(TABS[i].id)}`);
+  // The route changed (e.g. the Shelf button was tapped): follow it.
+  useEffect(() => setIndex(fromRoute), [fromRoute]);
+
+  const select = (i: number) => {
+    setIndex(i);
+    // Keep the address in step without adding history entries for every swipe.
+    history.replaceState(null, '', `#/shelf/${tabSlug(TABS[i].id)}`);
   };
-  useSwipe(listRef, { onLeft: () => step(1), onRight: () => step(-1) });
 
-  // Keep the selected tab fully visible when the strip is wider than the screen.
-  useEffect(() => {
+  // Slide the underline between tabs as the pages move, and keep it in view.
+  const moveBar = (pos: number) => {
     const strip = tabsRef.current;
-    const on = strip?.querySelector<HTMLElement>('a.on');
-    if (!strip || !on) return;
-    const left = on.offsetLeft - strip.offsetLeft;
-    if (left < strip.scrollLeft || left + on.offsetWidth > strip.scrollLeft + strip.clientWidth) {
-      strip.scrollTo({ left: Math.max(0, left - 16), behavior: 'smooth' });
-    }
-  }, [active]);
+    const bar = barRef.current;
+    if (!strip || !bar) return;
+    const links = strip.querySelectorAll<HTMLElement>('a');
+    const i = Math.max(0, Math.min(links.length - 1, Math.floor(pos)));
+    const j = Math.min(links.length - 1, i + 1);
+    const t = Math.max(0, Math.min(1, pos - i));
+    const a = links[i];
+    const b = links[j];
+    const left = a.offsetLeft + (b.offsetLeft - a.offsetLeft) * t;
+    const width = a.offsetWidth + (b.offsetWidth - a.offsetWidth) * t;
+    bar.style.transform = `translateX(${left}px)`;
+    bar.style.width = `${width}px`;
+    const target = left + width / 2 - strip.clientWidth / 2;
+    strip.scrollLeft = Math.max(0, target);
+    links.forEach((l, k) => l.classList.toggle('near', Math.round(pos) === k));
+  };
 
   return (
     <div className="page shelf">
@@ -55,18 +64,26 @@ export function Shelf({ tab }: { tab?: string }) {
         </a>
       </header>
       <nav className="tabs" aria-label="Shelf sections" ref={tabsRef}>
-        {TABS.map((t) => (
-          <a key={t.id} href={`#/shelf/${tabSlug(t.id)}`} className={t.id === active ? 'on' : ''} aria-current={t.id === active ? 'page' : undefined}>
+        {TABS.map((t, i) => (
+          <a
+            key={t.id}
+            href={`#/shelf/${tabSlug(t.id)}`}
+            className={i === index ? 'on' : ''}
+            aria-current={i === index ? 'page' : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              select(i);
+            }}
+          >
             {t.label}
             <span className="count tabular">{count(t.id)}</span>
           </a>
         ))}
+        <span className="tab-bar" ref={barRef} aria-hidden="true" />
       </nav>
-      <div ref={listRef} className="swipe-area">
-        <div key={active} className="tab-enter">
-          {active === 'up_next' ? <UpNext /> : <StatusList status={active} />}
-        </div>
-      </div>
+      <Pager index={index} onIndexChange={select} onProgress={moveBar}>
+        {TABS.map((t) => (t.id === 'up_next' ? <UpNext key={t.id} /> : <StatusList key={t.id} status={t.id} />))}
+      </Pager>
     </div>
   );
 }

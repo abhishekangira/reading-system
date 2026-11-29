@@ -665,9 +665,10 @@ details[open] > summary {
 }
 
 /* shelf */
-/* The tab strip scrolls sideways only. Its underline is drawn inside the strip
-   (inset shadow) so no tab pokes past the bottom edge and makes it scroll vertically. */
+/* The tab strip scrolls sideways only. Its baseline is an inset shadow and the
+   selected-tab underline is one bar that slides with the pager below. */
 .tabs {
+  position: relative;
   display: flex;
   gap: 4px;
   overflow-x: auto;
@@ -687,14 +688,49 @@ details[open] > summary {
   padding: 10px 12px;
   font-weight: 500;
   white-space: nowrap;
-  border-bottom: 2px solid transparent;
   display: flex;
   gap: 6px;
   align-items: center;
+  transition: color 0.15s ease;
 }
-.tabs a.on {
+.tabs a.near {
   color: var(--ink);
-  border-color: var(--ribbon);
+}
+.tab-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 0;
+  background: var(--ribbon);
+  border-radius: 2px;
+  will-change: transform, width;
+}
+
+/* Shelf pager: native scroll snapping, full-bleed so pages slide in from the screen edge. */
+.pager {
+  display: flex;
+  align-items: flex-start;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  margin-left: calc(-1 * var(--gutter-l));
+  margin-right: calc(-1 * var(--gutter-r));
+  min-height: 40vh;
+  transition: height 0.2s ease;
+}
+.pager::-webkit-scrollbar {
+  display: none;
+}
+.pane {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  padding-left: var(--gutter-l);
+  padding-right: var(--gutter-r);
 }
 .count {
   font-size: 0.75rem;
@@ -1307,30 +1343,49 @@ textarea {
   }
 }
 
-/* pull to refresh */
-.ptr {
-  overflow: hidden;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding-bottom: 8px;
-}
-.ptr:not(.spinning)[style*='height: 0'] {
-  padding: 0;
-}
+/* pull to refresh: the page and the indicator move by transform only (no layout) */
+html,
 body {
-  overscroll-behavior-y: contain;
+  overscroll-behavior-y: none;
+}
+.ptr {
+  position: fixed;
+  left: 50%;
+  top: calc(env(safe-area-inset-top, 0px) + 56px);
+  z-index: 4;
+  width: 36px;
+  height: 36px;
+  margin-left: -18px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  opacity: 0;
+  transform: translateY(-48px);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.ptr svg {
+  width: 20px;
+  height: 20px;
+}
+.ptr.spinning svg {
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.main {
+  will-change: auto;
 }
 
 /* page and tab transitions */
 .page-enter {
   animation: page-in 0.18s ease-out;
-}
-.tab-enter {
-  animation: page-in 0.15s ease-out;
-}
-.swipe-area {
-  min-height: 50vh;
 }
 @keyframes page-in {
   from {
@@ -1341,7 +1396,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .page-enter,
-  .tab-enter,
+  .pager,
   .sheet[open] {
     animation: none;
   }
