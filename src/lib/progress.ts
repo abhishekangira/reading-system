@@ -37,6 +37,8 @@ export function positionLabel(book: Book, pos: Position = book.position): string
   if (book.format === 'ebook' && pos.chapter != null) {
     parts.push(chapterText(book, pos));
   }
+  // Optional page bookmark on an ebook, for stopping mid-chapter.
+  if (book.format === 'ebook' && pos.page != null) parts.push(`p. ${pos.page}`);
   return parts.join(' · ') || 'Not started';
 }
 
